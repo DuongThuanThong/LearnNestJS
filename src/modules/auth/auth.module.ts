@@ -8,7 +8,8 @@ import { PrismaAuthenticationStore } from './prisma-authentication.store.js';
 @Module({
   imports: [UsersModule],
   controllers: [AuthController],
-  providers: [PrismaAuthenticationStore, JwtAuth],
+   providers: [PrismaAuthenticationStore, JwtAuth,
+   ],
 })
 export class AuthModule {}
 

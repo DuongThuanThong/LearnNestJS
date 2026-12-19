@@ -9,6 +9,8 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
+import { ReviewsModule } from './reviews/reviews.module.js';
+import { DemoController } from './demo/demo.controller.js';
 
 @Module({
   imports: [
@@ -33,8 +35,11 @@ import { AuthenticationModule } from '@nestjs/authentication';
     CategoriesModule,
     UsersModule,
     AuthModule,
+    ReviewsModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [AppController, DemoController],
+   providers: [
+      AppService,
+   ],
 })
 export class AppModule {}
