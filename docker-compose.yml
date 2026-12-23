@@ -1,41 +1,49 @@
-services: 
+services:
   db:
+    container_name: learn-nestjs
     image: postgres:17-alpine
+    restart: no
     environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: app
-      POSTGRES_DB: learn_nestjs
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5433:5432"
+      - '5432:5432'
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d learn_nestjs"]
-      interval: 5s
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 3s
+      timeout: 3s
       retries: 10
 
-  migrate:
-    image: learn-nestjs-migrate:local
+  migration:
+    container_name: learn-nestjs-migration
     build:
       context: .
-      target: migrate
+      target: migration
     environment:
-      DATABASE_URL: postgresql://app:app@db:5432/learn_nestjs
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+    restart: no
     depends_on:
-      db: { condition: service_healthy }
-    command: ["npx", "prisma", "migrate", "deploy"]
+      db:
+        condition: service_healthy
 
   app:
-    image: learn-nestjs:local
+    container_name: learn-nestjs-be
     build:
       context: .
       target: runtime
     env_file: .env
+    restart: no
     environment:
-      DATABASE_URL: postgresql://app:app@db:5432/learn_nestjs
-    ports: ["3000:3000"]
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+    ports: ['3000:3000']
     depends_on:
-      migrate: { condition: service_completed_successfully }
-    
+      migration:
+        condition: service_completed_successfully
+
+
+   
 volumes:
-  pgdata:
+  db_data:

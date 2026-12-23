@@ -16,3 +16,4 @@ export const envValidationSchema = z.object({
   JWT_ISSUER: z.string().min(1),
   JWT_AUDIENCE: z.string().min(1)
 });
+  

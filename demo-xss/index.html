@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>XSS Lab — Review Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    section { border: 1px solid #ccc; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+    input, textarea, button { font: inherit; padding: 4px 8px; }
+    textarea { width: 100%; box-sizing: border-box; }
+    pre, .box { background: #f6f6f6; padding: 8px; border-radius: 4px; min-height: 24px; white-space: pre-wrap; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+    .hint { color: #666; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>XSS Lab — Review Demo</h1>
+
+  <section>
+    <h2>1. Sign in</h2>
+    <div class="row">
+      <input id="email" value="alice@example.com" size="26" />
+      <input id="password" type="password" value="Password123!" size="18" />
+      <button id="btnLogin">Sign in</button>
+      <span id="who"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Book &amp; Review</h2>
+    <div class="row">
+      <label>Book ID <input id="bookId" size="40" placeholder="GET /books -> items[0].id" /></label>
+      <button id="btnLoad">Load reviews</button>
+    </div>
+    <div class="row">
+      <button id="btnFillImg">Fill payload &lt;img onerror&gt;</button>
+      <button id="btnFillSvg">Fill payload &lt;svg onload&gt;</button>
+      <button id="btnFillScript">Fill payload &lt;script&gt;</button>
+    </div>
+    <div class="row">
+      <textarea id="content" rows="2" placeholder="nội dung review (có thể chứa HTML)"></textarea>
+    </div>
+    <div class="row">
+      <label>Rating <input id="rating" type="number" min="1" max="5" value="5" style="width:60px" /></label>
+      <button id="btnPost">POST /reviews</button>
+      <span id="status"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>3A. Render UNSAFE (innerHTML) — chỗ XSS nổ</h2>
+    <div id="unsafe" class="box"></div>
+  </section>
+
+  <section>
+    <h2>3B. Render SAFE (textContent) — đã fix</h2>
+    <div id="safe" class="box"></div>
+  </section>
+
+  <section>
+    <h2>4. Reflected / DOM XSS qua query <code>?q=</code></h2>
+    <div class="row">
+      <button id="btnReflected">Mở link reflected XSS</button>
+      <span class="hint">URL sẽ là /demo?q=&lt;payload&gt;, trang ghi thẳng vào innerHTML</span>
+    </div>
+    <div id="reflected" class="box"></div>
+  </section>
+
+  <section>
+    <h2>5. Alert log (bằng chứng JS độc đã chạy)</h2>
+    <div id="log" class="box"></div>
+  </section>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const logEl = $('log');
+    function logLine(text) {
+      const div = document.createElement('div');
+      div.textContent = new Date().toLocaleTimeString() + ' — ' + text;
+      logEl.appendChild(div);
+    }
+    const nativeAlert = window.alert.bind(window);
+    window.alert = (msg) => {
+      logLine('alert() fired: ' + msg);
+      nativeAlert(msg);
+    };
+    const state = { token: localStorage.getItem('token') || '' };
+    let currentBookId = '';
+
+    $('who').textContent = state.token ? '(đã có token trong localStorage)' : '(chưa đăng nhập)';
+
+    async function api(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      const res = await fetch(path, { ...options, headers });
+      const text = await res.text();
+      let body;
+      try { body = JSON.parse(text); } catch { body = text; }
+      if (!res.ok) {
+        const msg = typeof body === 'string' ? body : JSON.stringify(body.message ?? body);
+        throw new Error(res.status + ' ' + msg);
+      }
+      return body;
+    }
+
+    function renderReviews(reviews) {
+      const unsafeBox = $('unsafe');
+      const safeBox = $('safe');
+      unsafeBox.innerHTML = '';
+      safeBox.textContent = '';
+      if (!reviews.length) {
+        unsafeBox.textContent = '(không có review)';
+        return;
+      }
+      for (const r of reviews) {
+        const u = document.createElement('div');
+        u.innerHTML = '<strong>' + r.userId + '</strong> (' + r.rating + '★): ' + r.content;
+        unsafeBox.appendChild(u);
+
+        const s = document.createElement('div');
+        s.textContent = r.userId + ' (' + r.rating + '★): ' + r.content;
+        safeBox.appendChild(s);
+      }
+    }
+
+    $('btnLogin').onclick = async () => {
+      $('status').textContent = '...';
+      try {
+        const data = await api('/auth/sign-in', {
+          method: 'POST',
+          body: JSON.stringify({ email: $('email').value, password: $('password').value }),
+        });
+        state.token = data.accessToken;
+        localStorage.setItem('token', state.token);
+        $('who').textContent = 'Đăng nhập: ' + data.user.email + ' (' + data.user.role + ')';
+        $('status').textContent = '';
+      } catch (e) {
+        $('status').textContent = 'Lỗi đăng nhập: ' + e.message;
+      }
+    };
+
+    $('btnLoad').onclick = async () => {
+      currentBookId = $('bookId').value.trim();
+      $('status').textContent = '...';
+      try {
+        const qs = currentBookId ? '?bookId=' + encodeURIComponent(currentBookId) : '';
+        const reviews = await api('/reviews' + qs);
+        renderReviews(reviews);
+        $('status').textContent = 'LOADED ' + reviews.length + ' review';
+      } catch (e) {
+        $('status').textContent = 'Lỗi load: ' + e.message;
+      }
+    };
+
+    $('btnPost').onclick = async () => {
+      currentBookId = $('bookId').value.trim();
+      $('status').textContent = '...';
+      try {
+        const review = await api('/reviews', {
+          method: 'POST',
+          body: JSON.stringify({
+            bookId: currentBookId,
+            content: $('content').value,
+            rating: Number($('rating').value),
+          }),
+        });
+        $('status').textContent = 'POSTED ' + review.id;
+        $('btnLoad').click();
+      } catch (e) {
+        $('status').textContent = 'Lỗi post: ' + e.message;
+      }
+    };
+
+    $('btnFillImg').onclick = () => { $('content').value = `<img src=x onerror="alert('XSS stored')">`; };
+    $('btnFillSvg').onclick = () => { $('content').value = `<svg onload="alert('XSS svg')">`; };
+    $('btnFillScript').onclick = () => { $('content').value = `<script>alert('XSS script')<\/script>`; };
+
+    function renderReflected() {
+      const q = new URLSearchParams(location.search).get('q');
+      const el = $('reflected');
+      if (q) {
+        el.innerHTML = 'Kết quả cho: ' + q;
+      } else {
+        el.textContent = 'Chưa có ?q= trên URL — bấm nút để tạo link reflected XSS.';
+      }
+    }
+
+    $('btnReflected').onclick = () => {
+      location.href = '/demo?q=' + encodeURIComponent(`<img src=x onerror="alert('XSS reflected')">`);
+    };
+
+    renderReflected();
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+services:
+  app:
+    build:
+      target: builder
+    command: sh -c "npx prisma generate && npm run dev"
+    volumes:
+      - .:/src/app
+      - /src/app/node_modules
+  migration:
+    volumes:
+      - .:/src/app
+      - /src/app/node_modules
