@@ -36,6 +36,21 @@ services:
     ports: ["3000:3000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-    
+      redis: {condition: service_healthy}
+
+  redis: 
+    image: redis:7-alpine
+    ports:
+      - ${}
+    volumes:
+      - redis_data:/data
+    command: ["redis-server","--appendonly", "yes"]  
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   pgdata:
+  redis_data:

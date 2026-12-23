@@ -9,6 +9,8 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
+import { BorrowsModule } from './modules/borrows/borrows.module.js';
+import { RedisModule } from './redis/redis.module.js';
 
 @Module({
   imports: [
@@ -29,10 +31,12 @@ import { AuthenticationModule } from '@nestjs/authentication';
       }),
     }),
     PrismaModule,
+    RedisModule,
     BooksModule,
     CategoriesModule,
     UsersModule,
     AuthModule,
+    BorrowsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
