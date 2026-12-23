@@ -9,6 +9,7 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { BorrowsModule } from './modules/borrows/borrows.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
@@ -37,8 +38,11 @@ import { RedisModule } from './redis/redis.module.js';
     UsersModule,
     AuthModule,
     BorrowsModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+   providers: [
+      AppService,
+   ],
 })
 export class AppModule {}
